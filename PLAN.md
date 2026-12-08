@@ -35,17 +35,14 @@ reachable from **both** the CLI and the GUI. Four separate findings have been
 
 ## P0 — Speaker-identity research (Art. 50(4))
 
-**43 of 59 exposed TTS backends resolve to `unknown`.** This is the largest
+**62 of 78 exposed TTS backends resolve to `unknown`.** This is the largest
 substantive compliance gap in the project. `unknown` means no audible
 disclosure is added; if one of those voices is an identifiable person, the
 output is an undisclosed deep fake under Art. 3(60) and the Art. 50(4) duty is
 live and unmet. The software warns, which makes the gap honest, not closed.
 
-- [ ] Work through the 19 backends absent from `BACKEND_SPEAKER_IDENTITY`
-      entirely: `dots-tts`, `irodori-tts`, `kartoffelbox-turbo`, `kugelaudio`,
-      `lahgtna-chatterbox`, `lfm2-audio`, `mini-omni2`, `miotts`, `moss-tts`,
-      `moss-tts-local`, `omnivoice`, `omnivoice-singing`, `pocket-tts`, `tada`,
-      `tada-1b`, `tada-3b-ml`, `tada-tts-1b`, `voxcpm2-tts`, `voxtral-tts`
+- [ ] Research the 38 exposed backends absent from `BACKEND_SPEAKER_IDENTITY`.
+      The audit test computes this set from the current catalog and table.
 - [ ] Re-check the 24 recorded as `unknown`. Several were checked against cards
       that have since been updated; a dead end is worth revisiting once
 - [ ] **Read the provider's card. Do not infer from the name.** Record the

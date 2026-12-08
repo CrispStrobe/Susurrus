@@ -105,8 +105,20 @@ class CrispasrFFIBackend(TranscriptionBackend):
             n_threads,
         )
 
+        from utils.crispasr_utils import hosted_model_source, download_model
+
+        model_path = self.model_id
+        if source := hosted_model_source(model_path, backend):
+            repo, filename = source
+            model_path = download_model(
+                f"https://huggingface.co/{repo}/resolve/main/{filename}",
+                filename,
+                cache_dir=self.extra_kwargs.get("cache_dir"),
+            )
+            if model_path is None:
+                raise RuntimeError(f"Could not download {repo}/{filename}")
         self._session = Session(
-            self.model_id,
+            model_path,
             n_threads=n_threads,
             backend=backend,
         )

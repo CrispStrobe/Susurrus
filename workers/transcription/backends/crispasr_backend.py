@@ -35,6 +35,7 @@ from .base import TranscriptionBackend
 PARAM_MAP = {
     # --- Sub-backend ---
     "crispasr_backend": ("--backend", str),
+    "transcript_mode": ("--transcript-mode", str),
     "diagnostics": ("--diagnostics", bool),
     "input_file": ("--file", str),
     # --- Basic inference ---
@@ -428,7 +429,7 @@ class CrispasrBackend(TranscriptionBackend):
 
     def _build_base_cmd(self):
         """Build the base command with the crispasr binary and model."""
-        from utils.crispasr_utils import find_crispasr
+        from utils.crispasr_utils import hosted_model_source, find_crispasr
 
         exe = find_crispasr()
         if not exe:
@@ -438,6 +439,22 @@ class CrispasrBackend(TranscriptionBackend):
             )
 
         cmd = [exe]
+
+        # These hosted checkpoints have no auto-download registry entry.
+        if not self.extra_kwargs.get("hf_repo"):
+            source = hosted_model_source(self.model_id, self.extra_kwargs.get("crispasr_backend"))
+            if source:
+                repo, filename = source
+                return [exe, "--hf-repo", repo, "--hf-file", filename], exe
+
+        from config import CRISPASR_REGISTRY_MODELS
+
+        if (
+            not os.path.isfile(self.model_id or "")
+            and any(self.model_id in variants for variants in CRISPASR_REGISTRY_MODELS.values())
+            and not self.extra_kwargs.get("auto_download")
+        ):
+            cmd.append("--auto-download")
 
         # Model — support "auto" and "auto:quant" for auto-download
         if self.model_id:

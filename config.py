@@ -630,7 +630,7 @@ TTS_BACKEND_MAP = {
 
 # All CrispASR ASR sub-backend names for listing (must match the binary's
 # `--list-backends` names; the runtime probe in crispasr_utils refines this to
-# what the installed binary actually supports). Synced with CrispASR 0.8.22.
+# what the installed binary actually supports). Synced with CrispASR 0.8.57.
 CRISPASR_SUB_BACKENDS = [
     "whisper",
     "parakeet",
@@ -680,6 +680,23 @@ CRISPASR_SUB_BACKENDS = [
     "cohere-ar",
     "kyutai-stt-2.6b",
     "moss-diarize",
+    "cohere_v2",
+    "dolphin",
+    "gigaam",
+    "hojo-asr",
+    "index-echo",
+    "hikari",
+    "jais-asr",
+    "moonshine-onnx",
+    "moonshine-streaming-small-de-onnx",
+    "moonshine-streaming-tiny-de-onnx",
+    "moonshine-tiny-de-dattazigzag",
+    "moonshine-tiny-de-phreak87-onnx",
+    "phonon2",
+    "quds-fa",
+    "raon-speech",
+    "vibevoice-streaming",
+    "xasr",
 ]
 
 # Companion models required by certain TTS backends (auto-download)
@@ -750,12 +767,32 @@ CRISPASR_TTS_BACKENDS = [
     "moss-tts",
     "moss-tts-local",
     "bananamind-tts-de",
+    "arktts",
+    "audio8-tts",
+    "bt2-tts",
+    "chatterbox-finnish-nano",
+    "chatterbox-nano",
+    "confucius4-tts",
+    "cosyvoice3-tts-rl",
+    "fireredtts3",
+    "pocket-tts-de",
+    "pocket-tts-es",
+    "pocket-tts-fr",
+    "pocket-tts-it",
+    "pocket-tts-pt",
+    "raon",
+    "supertonic",
+    "supertonic-tts",
+    "vibevoice-bitnet",
+    "zonos3",
+    "zonos3-mini",
 ]
 
 CRISPASR_TRANSLATION_BACKENDS = [
     "m2m100",
     "m2m100-f16",
     "m2m100-wmt21",
+    "marian",
     "madlad",
     "gemma4-e2b",
 ]
@@ -773,6 +810,66 @@ DEVICE_FALLBACKS = {
     "crispasr": [],
     "crispasr-ffi": [],
 }
+
+# Cohere Transcribe 2 checkpoints use explicit Hugging Face files in 0.8.57.
+COHERE_V2_MODELS = {
+    f"cohere-transcribe-2{size}-{quant}.gguf": repo
+    for size, repo, quants in (
+        (
+            "-nano",
+            "cstr/cohere-transcribe-2.0-nano-GGUF",
+            ("q4_k", "q5_0", "q5_k", "q6_k", "q8_0", "f16"),
+        ),
+        (
+            "",
+            "cstr/cohere-transcribe-2.0-GGUF",
+            ("q4_k", "q4_k-down-q5_k", "q5_0", "q5_k", "q6_k", "q8_0", "f16"),
+        ),
+    )
+    for quant in quants
+}
+CANARY_FLASH_MODELS = {
+    f"canary-180m-flash-{quant}.gguf": "handy-computer/canary-180m-flash-gguf"
+    for quant in ("Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0")
+}
+CRISPASR_HOSTED_MODELS = {**COHERE_V2_MODELS, **CANARY_FLASH_MODELS}
+for _prefix in ("crispasr", "crispasr-ffi"):
+    BACKEND_MODEL_MAP[f"{_prefix}:cohere_v2"] = [
+        (filename, filename) for filename in COHERE_V2_MODELS
+    ]
+    BACKEND_MODEL_MAP.setdefault(f"{_prefix}:canary", []).extend(
+        (filename, filename) for filename in CANARY_FLASH_MODELS
+    )
+
+# Native registry variants use the engine's downloader and license gate.
+CRISPASR_REGISTRY_MODELS = {
+    "gigaam": ("gigaam-v4", "gigaam-multilingual-v2"),
+    "parakeet": (
+        "parakeet-ultra",
+        "parakeet-redux",
+        "haas",
+        "fluid-speech-pro",
+        "fluid-speech-pro-clean",
+    ),
+    "granite": ("granite-speech-5.0-2b-q4_k.gguf", "granite-speech-5.0-2b-f16.gguf"),
+    "qwen3": ("rumble-2-flash",),
+}
+for _family, _variants in CRISPASR_REGISTRY_MODELS.items():
+    BACKEND_MODEL_MAP.setdefault(f"crispasr:{_family}", [("auto", "Auto (default)")]).extend(
+        (_model, _model) for _model in _variants
+    )
+
+for _backend in CRISPASR_SUB_BACKENDS + CRISPASR_TRANSLATION_BACKENDS:
+    BACKEND_MODEL_MAP.setdefault(f"crispasr:{_backend}", [("auto", "Auto (default)")])
+for _backend in CRISPASR_TTS_BACKENDS:
+    TTS_BACKEND_MAP.setdefault(
+        f"crispasr:{_backend}",
+        {
+            "models": [("auto", "Auto (default)")],
+            "voices": [],
+            "default_voice": None,
+        },
+    )
 
 # Available diarization models (PyAnnote-based, for Susurrus's own diarization)
 DIARIZATION_MODELS = ["Default", "Legacy", "English", "Chinese", "German", "Spanish", "Japanese"]
@@ -948,6 +1045,8 @@ def get_default_model_for_backend(backend):
         "crispasr": "auto",
         "crispasr-ffi": "auto",
     }
+    if backend.endswith(":cohere_v2"):
+        return next(iter(COHERE_V2_MODELS))
     # Handle crispasr/crispasr-ffi sub-backends
     if backend.startswith("crispasr:") or backend.startswith("crispasr-ffi:"):
         return "auto"

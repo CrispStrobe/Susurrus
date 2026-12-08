@@ -95,7 +95,13 @@ class CrispasrTTSBackend(TTSBackend):
         if self.crispasr_backend:
             cmd.extend(["--backend", self.crispasr_backend])
 
+        if self.language:
+            cmd.extend(["-l", self.language])
+
         voice_to_use = voice or self.voice
+        if self.crispasr_backend == "kokoro" and voice_to_use in ("af_heart", "df_victoria"):
+            if not os.path.isfile(voice_to_use):
+                voice_to_use = None
         if voice_to_use:
             cmd.extend(["--voice", voice_to_use])
         if self.ref_text:

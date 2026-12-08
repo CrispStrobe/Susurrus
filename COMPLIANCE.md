@@ -459,14 +459,14 @@ in the GUI's TTS settings, when you know better than the table — for a voice
 pack you added, or a multi-voice backend where one voice differs from the rest.
 
 **Coverage is partial, and the gap is loud rather than silent.** Susurrus
-exposes 59 TTS backends. Counting what a run actually resolves to:
+exposes 78 TTS backends. Counting what a run actually resolves to:
 
 | | Backends |
 | --- | --- |
 | Determinate verdict (`real_person` or `synthetic`) | **16** |
 | Listed in the table, verdict recorded as `unknown` | 24 |
-| Absent from the table, so `unknown` by default | 19 |
-| **Resolving to `unknown` in total** | **43 of 59** |
+| Absent from the table, so `unknown` by default | 38 |
+| **Resolving to `unknown` in total** | **62 of 78** |
 
 Plus 14 individually classified voices (`crispasr:kokoro` and `kokoro-onnx`,
 seven voices each) and three checkpoint-level rules.
@@ -476,7 +476,7 @@ documentation … the other 19 resolve to `unknown`", which read as 40 answered
 and 19 open. 40 is the number of *table entries*, and 24 of those entries record
 `unknown` as the answer — a checked dead end is worth recording so it is not
 re-searched, but it is not a classification. The real ratio is 16 answered and
-43 open, and that is the number to quote.
+62 open, and that is the number to quote.
 
 **`unknown` is the normal state, not the exception.** Of the cards read, most
 say nothing whatsoever about whose voices trained the model — Bark, MeloTTS,
@@ -1023,7 +1023,7 @@ for exactly this reason.
 - Provide the Art. 50(5) **accessible** form of the disclosure. What Susurrus
   ships is audible, which reaches nobody who cannot hear it; the caption,
   transcript or on-page notice is a property of your publication.
-- Establish whose voice a preset is on the 43 of 59 backends that resolve to
+- Establish whose voice a preset is on the 62 of 78 backends that resolve to
   `unknown`. It tells you the question is open; answering it is yours.
 
 ## Reporting

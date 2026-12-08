@@ -351,6 +351,11 @@ def main():
     # --- CrispASR pass-through ---
     ca_group = parser.add_argument_group("CrispASR Options")
     ca_group.add_argument("--crispasr-backend", default=None, help="Force CrispASR sub-backend")
+    ca_group.add_argument(
+        "--transcript-mode",
+        choices=("verbatim", "clean"),
+        help="Cohere Transcribe 2 transcription mode (CrispASR subprocess)",
+    )
     ca_group.add_argument("--diagnostics", action="store_true", help="Run CrispASR diagnostics")
     ca_group.add_argument("--vad", action="store_true", help="Enable VAD")
     ca_group.add_argument("--split-on-punct", action="store_true", help="Split at punctuation")
@@ -721,6 +726,7 @@ def _build_crispasr_kwargs(args):
     # Map CLI arg names to CrispASR kwarg names
     mappings = {
         "crispasr_backend": "crispasr_backend",
+        "transcript_mode": "transcript_mode",
         "diagnostics": "diagnostics",
         "vad": "vad",
         "split_on_punct": "split_on_punct",
@@ -843,9 +849,9 @@ def _build_crispasr_kwargs(args):
         "beats_format": "beats_format",
     }
 
-    # Handle crispasr:<sub> notation
+    # Handle both CrispASR backend prefixes.
     backend = args.backend
-    if backend.startswith("crispasr:"):
+    if backend.startswith(("crispasr:", "crispasr-ffi:")):
         sub = backend.split(":", 1)[1]
         kwargs["crispasr_backend"] = sub
 
@@ -1399,16 +1405,24 @@ def _run_stream(args):
 
     try:
         # Streaming uses the binary directly — output comes from stdout
-        from utils.crispasr_utils import find_crispasr
+        from utils.crispasr_utils import hosted_model_source, find_crispasr
 
         exe = find_crispasr()
         if not exe:
             print("Error: crispasr binary not found", file=sys.stderr)
             sys.exit(1)
 
-        cmd = [exe, "-m", model]
+        sub = args.crispasr_backend or backend_name.partition(":")[2]
+        source = hosted_model_source(model, sub)
+        cmd = (
+            [exe, "--hf-repo", source[0], "--hf-file", source[1]] if source else [exe, "-m", model]
+        )
+        if args.transcript_mode:
+            cmd.extend(["--transcript-mode", args.transcript_mode])
         if args.language:
             cmd.extend(["-l", args.language])
+        if args.target_lang:
+            cmd.extend(["--tr-tl", args.target_lang])
         if args.mic:
             cmd.append("--mic")
         if args.live:

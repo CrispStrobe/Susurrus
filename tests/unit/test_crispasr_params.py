@@ -15,6 +15,32 @@ class TestCrispASRParamMap(unittest.TestCase):
 
         return CrispasrBackend(model_id="test.gguf", device="cpu", **kwargs)
 
+    def test_cohere_v2_auto_uses_the_public_nano_checkpoint(self):
+        from unittest.mock import patch
+
+        from workers.transcription.backends.crispasr_backend import CrispasrBackend
+
+        backend = CrispasrBackend(
+            model_id="auto", device="cpu", crispasr_backend="cohere_v2", transcript_mode="clean"
+        )
+        with patch("utils.crispasr_utils.find_crispasr", return_value="/test/crispasr"):
+            cmd, _ = backend._build_base_cmd()
+        backend._append_params(cmd)
+        self.assertEqual(
+            cmd,
+            [
+                "/test/crispasr",
+                "--hf-repo",
+                "cstr/cohere-transcribe-2.0-nano-GGUF",
+                "--hf-file",
+                "cohere-transcribe-2-nano-q4_k.gguf",
+                "--backend",
+                "cohere_v2",
+                "--transcript-mode",
+                "clean",
+            ],
+        )
+
     def test_param_map_has_entries(self):
         from workers.transcription.backends.crispasr_backend import PARAM_MAP
 

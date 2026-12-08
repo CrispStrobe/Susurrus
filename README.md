@@ -14,9 +14,12 @@ Susurrus is a professional, modular audio suite providing transcription, text-to
 
 ## Features
 
-### Transcription (48+ CrispASR ASR sub-backends)
+### Transcription
 
-- **CrispASR engine** (48+ ASR sub-backends): whisper, parakeet, canary, canary-ctc, canary-qwen, cohere, cohere-ar, qwen3, qwen3-1.7b, qwen3-ja-anime, mega-asr, voxtral, voxtral4b, granite, granite-4.1, granite-4.1-plus, granite-4.1-nar, moonshine, moonshine-streaming, kyutai-stt, kyutai-stt-2.6b, fastconformer-ctc, wav2vec2, hubert, data2vec, vibevoice, firered-asr, funasr, fun-asr-mlt-nano, paraformer, sensevoice, glm-asr, omniasr, omniasr-300m, omniasr-llm, omniasr-llm-1b, mimo-asr, moss-audio, moss-transcribe, moss-diarize, gemma4-e2b, gemma4-e4b, nemotron, mini-omni2, ark-asr, higgs-stt, parakeet-ctc-ja, reazonspeech, and more
+- **CrispASR v0.8.57** includes Cohere Transcribe 2 and Nano, Canary 180M Flash,
+  GigaAM variants, and newer Japanese, German, and multilingual models. Run
+  `python cli.py --list-backends` for the backend names. The bundled engine
+  download selects and verifies the archive for your platform.
 - **CrispASR FFI** (`crispasr-ffi`): In-process inference via Python ctypes to libcrispasr — zero IPC overhead, persistent model sessions, native word-level timestamps and confidence scores
 - **CrispASR subprocess** (`crispasr`): Binary execution with full parameter passthrough — works with just the binary, no shared library needed
 - **Python backends**: mlx-whisper, faster-whisper (batched + sequenced), transformers, whisper.cpp, ctranslate2, whisper-jax, insanely-fast-whisper, OpenAI Whisper, Voxtral (local + API)
@@ -27,9 +30,22 @@ Susurrus is a professional, modular audio suite providing transcription, text-to
 - **Performance Metrics**: Real-time factor (RTF) and words-per-second (WPS)
 - **Backend Availability Probing**: Auto-detects which CrispASR backends are compiled in
 
-### Text-to-Speech (50+ CrispASR engines)
+Use Cohere Nano with automatic language selection and a clean transcript:
 
-- **CrispASR TTS** (50+ C++ backends): kokoro, orpheus, qwen3-tts, qwen3-tts-customvoice, qwen3-tts-1.7b-base, qwen3-tts-1.7b-customvoice, qwen3-tts-1.7b-voicedesign, chatterbox, chatterbox-turbo, kartoffelbox-turbo, lahgtna-chatterbox, vibevoice, vibevoice-1.5b, miotts, indextts, voxcpm2-tts, melotts, piper, bark, bark-tts, dia, dia-tts, zonos, zonos-tts, csm, csm-tts, sesame, cosyvoice3-tts, f5-tts, fastpitch, parler-tts, outetts, pocket-tts, speecht5, kugelaudio, lex-au-orpheus-de, kartoffel-orpheus-de-natural, kartoffel-orpheus-de-synthetic, lfm2-audio, mini-omni2, tada, tada-1b, tada-tts-1b, tada-3b-ml, dots-tts, bananamind-tts, bananamind-tts-de, voxtral-tts, omnivoice, omnivoice-singing, irodori-tts, irodori-tts-voicedesign, moss-tts, moss-tts-local
+```bash
+python cli.py --backend crispasr:cohere_v2 --language auto --transcript-mode clean --file audio.wav
+```
+
+Select `cohere-transcribe-2-q4_k.gguf` with `--model` for the 2B model.
+For the in-process path, use `crispasr-ffi:cohere_v2` with the matching
+CrispASR Python package and shared library. That path supports native word
+timestamps and uses the engine's default transcript mode.
+
+### Text-to-Speech
+
+- **CrispASR TTS** exposes the native TTS backends from CrispASR v0.8.57.
+  Backends with registry defaults accept `--model auto`. Supply a local GGUF
+  and companion files for other backends.
 - **Python-native TTS** (5 backends): Edge TTS (cloud), Piper (MIT, ONNX), Kokoro ONNX (Apache 2.0), Chatterbox (MIT), SpeechT5 (MIT)
 - **Voice cloning**: Reference audio support for applicable backends
 - **Text extraction**: Load text from TXT, Markdown, HTML, PDF, EPUB files for synthesis

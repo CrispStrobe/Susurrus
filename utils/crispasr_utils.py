@@ -6,8 +6,19 @@ import os
 import platform
 import shutil
 import subprocess
+import tempfile
 
-_GITHUB_RELEASE_URL = "https://github.com/CrispStrobe/CrispASR/releases/latest/download"
+_CRISPASR_RELEASE = "v0.8.57"
+_GITHUB_RELEASE_URL = (
+    f"https://github.com/CrispStrobe/CrispASR/releases/download/{_CRISPASR_RELEASE}"
+)
+_RELEASE_SHA256 = {
+    "crispasr-linux-arm64.tar.gz": "d4fd9a8e3dc8e3e7901ae8c456fe04681b4c2185f70285692902b7e22c31cb22",
+    "crispasr-linux-x86_64.tar.gz": "fbe7f34ce647eb0c76e020bc2295c37d17ae8f166a3a9f009c16877aaec838d4",
+    "crispasr-macos-arm64.tar.gz": "b66466005a270ed7b1a2cb43c98e8815d6de74fbe0e9f4b735dc7a102494e02a",
+    "crispasr-macos-x86_64.tar.gz": "28702f6b1f13306506a534049d7ee792fabd0ee6bef3f0e90860af4d9dd28759",
+    "crispasr-windows-x86_64-cpu.zip": "08beddf6eb2fed9e4c099211945e0ddb591c16b8825edee46b664a2b2d04807e",
+}
 _CACHE_DIR = os.path.join(os.path.expanduser("~"), ".cache", "susurrus", "crispasr")
 
 logger = logging.getLogger(__name__)
@@ -17,74 +28,81 @@ logger = logging.getLogger(__name__)
 # --------------------------------------------------------------------------
 
 
+def _release_asset():
+    system = platform.system().lower()
+    machine = platform.machine().lower()
+    if system == "linux":
+        if machine in ("aarch64", "arm64"):
+            return "crispasr-linux-arm64.tar.gz"
+        if machine in ("x86_64", "amd64"):
+            return "crispasr-linux-x86_64.tar.gz"
+    elif system == "darwin":
+        if machine in ("arm64", "aarch64"):
+            return "crispasr-macos-arm64.tar.gz"
+        if machine == "x86_64":
+            return "crispasr-macos-x86_64.tar.gz"
+    elif system == "windows" and machine in ("amd64", "x86_64"):
+        return "crispasr-windows-x86_64-cpu.zip"
+    return None
+
+
+def _cached_executable(directory):
+    exe_name = "crispasr.exe" if os.name == "nt" else "crispasr"
+    for root, _, files in os.walk(directory):
+        if exe_name in files:
+            candidate = os.path.join(root, exe_name)
+            if os.access(candidate, os.X_OK):
+                return candidate
+    return None
+
+
 def download_crispasr():
-    """Download the latest CrispASR release for this platform."""
+    """Install the supported CrispASR release in a platform-specific cache."""
     import tarfile
     import urllib.request
     import zipfile
 
-    system = platform.system().lower()
-    machine = platform.machine().lower()
-
-    if system == "linux" and machine in ("x86_64", "amd64"):
-        asset = "crispasr-linux-x86_64.tar.gz"
-    elif system == "darwin":
-        asset = "crispasr-macos.tar.gz"
-    elif system == "windows":
-        asset = "crispasr-windows-x86_64.zip"
-    else:
-        logger.warning("No pre-built CrispASR binary for %s/%s", system, machine)
+    asset = _release_asset()
+    if not asset:
+        logger.warning(
+            "No pre-built CrispASR binary for %s/%s", platform.system(), platform.machine()
+        )
         return None
 
-    os.makedirs(_CACHE_DIR, exist_ok=True)
-    exe_name = "crispasr.exe" if system == "windows" else "crispasr"
-    cached_exe = os.path.join(_CACHE_DIR, exe_name)
+    cache = os.path.join(_CACHE_DIR, _CRISPASR_RELEASE, asset)
+    if cached := _cached_executable(cache):
+        return cached
 
-    if os.path.isfile(cached_exe) and os.access(cached_exe, os.X_OK):
-        return cached_exe
-
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
     url = f"{_GITHUB_RELEASE_URL}/{asset}"
-    archive_path = os.path.join(_CACHE_DIR, asset)
-    logger.info("Downloading CrispASR from %s ...", url)
-
+    logger.info("Downloading CrispASR from %s", url)
     try:
-        urllib.request.urlretrieve(url, archive_path)
-    except Exception as e:
-        logger.warning("Failed to download CrispASR: %s", e)
+        with tempfile.TemporaryDirectory(dir=os.path.dirname(cache)) as temporary:
+            archive = os.path.join(temporary, asset)
+            urllib.request.urlretrieve(url, archive)
+            if not verify_sha256(archive, _RELEASE_SHA256[asset]):
+                raise ValueError(f"CrispASR release checksum mismatch for {asset}")
+            unpacked = os.path.join(temporary, "unpacked")
+            if asset.endswith(".tar.gz"):
+                with tarfile.open(archive, "r:gz") as source:
+                    if hasattr(tarfile, "data_filter"):
+                        source.extractall(unpacked, filter="data")
+                    else:
+                        source.extractall(unpacked)  # nosec B202: pinned archive verified above.
+            else:
+                with zipfile.ZipFile(archive) as source:
+                    source.extractall(unpacked)  # noqa: S202
+            if not _cached_executable(unpacked):
+                raise ValueError("CrispASR executable missing from release archive")
+            try:
+                os.rename(unpacked, cache)
+            except OSError:
+                if not _cached_executable(cache):
+                    raise
+    except (OSError, ValueError, tarfile.TarError, zipfile.BadZipFile) as exc:
+        logger.warning("Failed to install CrispASR: %s", exc)
         return None
-
-    try:
-        if asset.endswith(".tar.gz"):
-            with tarfile.open(archive_path, "r:gz") as tf:
-                import sys
-
-                if sys.version_info >= (3, 12):
-                    tf.extractall(_CACHE_DIR, filter="data")
-                else:
-                    tf.extractall(_CACHE_DIR)  # nosec B202
-        elif asset.endswith(".zip"):
-            with zipfile.ZipFile(archive_path, "r") as zf:
-                for member in zf.namelist():
-                    if os.path.isabs(member) or ".." in member.split("/"):
-                        raise ValueError(f"Unsafe zip member: {member}")
-                zf.extractall(_CACHE_DIR)  # nosec B202
-    except Exception as e:
-        logger.warning("Failed to extract CrispASR: %s", e)
-        return None
-    finally:
-        if os.path.isfile(archive_path):
-            os.remove(archive_path)
-
-    for root, _dirs, files in os.walk(_CACHE_DIR):
-        for f in files:
-            if f == exe_name:
-                path = os.path.join(root, f)
-                if system != "windows":
-                    os.chmod(path, 0o755)
-                return path
-
-    logger.warning("CrispASR binary not found in downloaded archive")
-    return None
+    return _cached_executable(cache)
 
 
 def find_crispasr(download=True):
@@ -120,10 +138,11 @@ def find_crispasr(download=True):
     ]:
         candidates.append(os.path.join(base, "build", "bin", "crispasr"))
 
-    exe_name = "crispasr.exe" if os.name == "nt" else "crispasr"
-    candidates.append(os.path.join(_CACHE_DIR, exe_name))
-    for sub in ("crispasr-linux-x86_64", "crispasr-macos", "crispasr-windows-x86_64"):
-        candidates.append(os.path.join(_CACHE_DIR, sub, exe_name))
+    asset = _release_asset()
+    if asset:
+        cached = _cached_executable(os.path.join(_CACHE_DIR, _CRISPASR_RELEASE, asset))
+        if cached:
+            candidates.append(cached)
 
     for c in candidates:
         if c == "crispasr":
@@ -136,7 +155,7 @@ def find_crispasr(download=True):
     if not download:
         return None
 
-    logger.info("CrispASR not found locally, attempting to download latest release...")
+    logger.info("CrispASR not found locally, attempting to download the supported release...")
     return download_crispasr()
 
 
@@ -291,6 +310,22 @@ def verify_sha256(filepath, expected_hash):
     return True
 
 
+def hosted_model_source(model, backend=None):
+    """Return the public repo and filename for an app-listed checkpoint."""
+    from config import COHERE_V2_MODELS, CRISPASR_HOSTED_MODELS
+
+    if model is not None:
+        model = os.fspath(model)
+    if model and os.path.isfile(model):
+        return None
+    if backend == "cohere_v2" and (not model or model == "auto"):
+        model = next(iter(COHERE_V2_MODELS))
+    elif backend == "cohere_v2" and model.startswith("auto:"):
+        model = f"cohere-transcribe-2-nano-{model[5:]}.gguf"
+    repo = CRISPASR_HOSTED_MODELS.get(model)
+    return (repo, model) if repo else None
+
+
 def download_model(url, filename, sha256=None, cache_dir=None):
     """Download a model file to the cache directory with optional SHA-256 verification.
 
@@ -310,14 +345,15 @@ def download_model(url, filename, sha256=None, cache_dir=None):
 
     logger.info("Downloading %s from %s", filename, url)
     try:
-        urllib.request.urlretrieve(url, dest_path)
-    except Exception as e:
-        logger.warning("Failed to download %s: %s", filename, e)
-        return None
-
-    if sha256 and not verify_sha256(dest_path, sha256):
-        logger.error("Downloaded %s failed SHA-256 verification", filename)
-        os.remove(dest_path)
+        with tempfile.TemporaryDirectory(dir=dest_dir) as temporary:
+            pending = os.path.join(temporary, filename)
+            urllib.request.urlretrieve(url, pending)
+            if sha256 and not verify_sha256(pending, sha256):
+                logger.error("Downloaded %s failed SHA-256 verification", filename)
+                return None
+            os.replace(pending, dest_path)
+    except OSError as exc:
+        logger.warning("Failed to download %s: %s", filename, exc)
         return None
 
     return dest_path
