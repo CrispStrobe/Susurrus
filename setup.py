@@ -4,6 +4,7 @@ setup(
     name="susurrus",
     version="2.12.0",
     packages=find_packages(),
+    py_modules=["cli", "config", "main"],
     install_requires=[
         "PyQt6>=6.0.0",
         "torch>=1.9.0",
